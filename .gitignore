@@ -1,0 +1,54 @@
+# Python environments, bytecode and tools
+.venv*/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+build/
+dist/
+
+# Jupyter, editors and macOS
+.ipynb_checkpoints/
+.ipython/
+.jupyter/
+*.local.ipynb
+.vscode/
+.idea/
+.DS_Store
+
+# Credentials and machine-specific settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials.json
+token.json
+
+# Keep SAMSum files, raw text and per-example results local
+/data/
+/train.csv
+/validation.csv
+/test.csv
+/outputs/
+
+# Model downloads, training runs and logs
+.cache/
+.huggingface/
+checkpoints/
+checkpoint-*/
+models/
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+pytorch_model*.bin
+wandb/
+runs/
+*.log
