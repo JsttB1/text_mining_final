@@ -1,6 +1,6 @@
 # Python environments, bytecode and tools
 .venv*/
-venv/
+.venv
 env/
 __pycache__/
 *.py[cod]
@@ -31,22 +31,14 @@ secrets/
 credentials.json
 token.json
 
-# Keep SAMSum files, raw text and per-example results local
-/data/
-/train.csv
-/validation.csv
-/test.csv
-/outputs/
-
 # Model downloads, training runs and logs
+data/
 .cache/
 .huggingface/
 checkpoints/
 checkpoint-*/
 models/
 *.safetensors
-*.pt
-*.pth
 *.ckpt
 pytorch_model*.bin
 wandb/
