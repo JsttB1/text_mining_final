@@ -1,4 +1,5 @@
 import argparse
+import json
 import random
 import re
 from pathlib import Path
@@ -9,21 +10,15 @@ import torch
 from rouge_score.rouge_scorer import RougeScorer
 from transformers import BertTokenizerFast, EncoderDecoderModel, logging
 
-raw = Path("data/raw/6b929ff10edec703164e3ddb2e94aae058c9ab5f")
-original = Path("outputs/exp_sep_e6")
-out = Path("experiments/results")
-out.mkdir(parents=True, exist_ok=True)
-model_dir = "models/bert-mini"
+from study import (check_files, data, default_run, digest, metadata, model_dir, original,
+                   pinned, read, save_json, validate_ab)
+
+check_files(p for p in pinned if p.parent == model_dir)
 tokenizer = BertTokenizerFast.from_pretrained(model_dir)
 scorer = RougeScorer(["rouge1", "rouge2", "rougeL"], use_stemmer=True)
 logging.set_verbosity_error()  # Cross-attention is initialized before loading the trained weights.
 device = "cuda" if torch.cuda.is_available() else "cpu"
 batch_size = 16
-
-def data(split):
-    df = pd.read_csv(raw / f"{split}.csv", dtype=str, keep_default_na=False)
-    df.set_index("id", inplace=True)
-    return df
 
 def format_input(dialogue, run):
     # Remove empty lines and surrounding whitespace
@@ -81,13 +76,13 @@ def padded(sequences, multiple):
     for seq in sequences:
         padded_seq = seq + [0] * (width - len(seq))
         padded_sequences.append(padded_seq)
-        
+
     return torch.tensor(padded_sequences, device=device)
 
 @torch.inference_mode()
 def generate(model, inputs, minimum, beams=1):
     """
-    Takes input sequences, generates text using a model, 
+    Takes input sequences, generates text using a model,
     and returns the generated texts, their lengths, and the time taken.
     """
     texts = []
@@ -140,95 +135,68 @@ def metrics(reference, text):
 
 
 def evaluate(model, inputs, rows, minimum, beams=1):
+    if model.training:
+        raise ValueError("Call model.eval() before evaluation")
     texts, lengths, seconds = generate(model, inputs, minimum, beams)
-    
+
     scores = []
     for ref, text in zip(rows.summary, texts, strict=True):
         scores.append(metrics(ref, text))
-        
+
     df = pd.DataFrame(scores, index=rows.index)
     df["tokens"] = lengths
     df["prediction"] = texts
     df["minimum"] = minimum
-    
+
     return df, seconds
 
-def bootstrap(predictions, filename="bootstrap.csv"):
-    intervals = []
-    subsets = [
-        ("all", predictions),
-        ("unseen", predictions[~predictions.seen])
-    ]
-
-    for subset, rows in subsets:
-        # Calculate the ROUGE-L difference between methods B and A
-        gaps = (rows.B_rougeL - rows.A_rougeL).to_numpy()
-
-        # get 10k bootstrap samples and calculate their means
-        rng = np.random.default_rng(42)
-        samples = rng.choice(gaps, size=(10000, len(gaps)))
-        means = samples.mean(axis=1)
-        low, high = np.quantile(means, [0.025, 0.975])
-        
-        intervals.append({
-            "subset": subset,
-            "n": len(rows),
-            "gap": gaps.mean(),
-            "low": low,
-            "high": high
-        })
-
-    df = pd.DataFrame(intervals)
-    print(df.to_string(index=False))
-    df.to_csv(out / filename, index=False)
+def replay_ab(out):
+    """Regenerate A/B only, from the pinned weights, into a new directory."""
+    check_files(original / f"best_{run}.pt" for run in "AB")
+    rows = data("test")
+    out.mkdir(parents=True, exist_ok=False)
+    for run in "AB":
+        model = load_checkpoint(run)
+        frame, _ = evaluate(model, tokenize(rows.dialogue, run), rows, 3)
+        validate_ab(run, frame, rows.index)
+        frame.to_csv(out / f"test_{run}.csv")
+        print(run, len(frame), frame.rougeL.mean())
+        del model
+    save_json(out / "replay.json", metadata(device, ["run.py"]))
 
 
-def compare_checkpoints():
-    """Evaluate models A, B, and C on the original test dataset."""
-    saved = pd.read_csv(
-        original / "predictions.csv",
-        dtype={"id": str},
-        keep_default_na=False
-    ).set_index("id")
+def verify_c(out):
+    """Score only C after the first validation maximum is reproduced."""
+    selected = json.loads((out / "selection.json").read_text())
+    for name, fingerprint in selected["files"].items():
+        if digest(out / name) != fingerprint:
+            raise ValueError(f"Changed C artifact: {name}")
+    log = pd.read_csv(out / "training_C.csv")
+    best = log.loc[log.validation_rougeL.idxmax()]
+    if best.epoch != selected["epoch"]:
+        raise ValueError("Selected epoch differs from training log")
+    model = new_model()
+    model.load_state_dict(torch.load(out / "best_C.pt", map_location="cpu", weights_only=True))
+    model.to(device).eval()
+    validation = data("validation")
+    frame, _ = evaluate(model, tokenize(validation.dialogue, "C"), validation, 3)
+    pd.testing.assert_frame_equal(frame, read(out / "validation_C.csv"), atol=1e-12, rtol=0)
+    if abs(frame.rougeL.mean() - best.validation_rougeL) > 1e-12:
+        raise ValueError("Reloaded C failed validation")
+    print("Verified C epoch", int(best.epoch), "validation", frame.rougeL.mean())
+    test = data("test")
+    scores, _ = evaluate(model, tokenize(test.dialogue, "C"), test, 3)
+    path = out / "test_C.csv"
+    if path.exists():
+        pd.testing.assert_frame_equal(scores, read(path), atol=1e-12, rtol=0)
+    else:
+        scores.to_csv(path, mode="x")
+    save_json(out / "verified.json", {
+        "selection": digest(out / "selection.json"), "test": digest(path),
+        "validation_rougeL": float(frame.rougeL.mean()), "test_rougeL": float(scores.rougeL.mean()),
+    })
+    print("Verified C test", len(scores), scores.rougeL.mean())
 
-    rows = saved.rename(columns={"human": "summary"})
-    scores = saved[["seen"]].copy()
-
-    report = []
-    for run in ["A", "B", "C"]:
-
-        weights = (out if run == "C" else original) / f"best_{run}.pt"
-
-        model = new_model()
-        state = torch.load(weights, map_location="cpu", weights_only=True)
-        model.load_state_dict(state)
-        model.to(device)
-        model.eval()
-
-        # predict and evaluate the model
-        inputs = tokenize(rows.dialogue, run)
-        df, _ = evaluate(model, inputs, rows, 3)
-
-        scores[f"{run}_rougeL"] = df.rougeL
-        df.to_csv(out / f"test_{run}.csv")
-
-        subsets = [("all", df), ("unseen", df.loc[~saved.seen])]
-
-        for label, sample in subsets:
-            report.append({
-                "model": run,
-                "subset": label,
-                "n": len(sample),
-                **sample[["rouge1", "rouge2", "rougeL", "words"]].mean()
-            })
-
-        del model # free up space
-
-    # display and save the comparison results
-    table = pd.DataFrame(report)
-    print(table.to_string(index=False))
-    table.to_csv(out / "test_summary.csv", index=False)
-    bootstrap(scores, "bootstrap_replay.csv")
 
 def select_review_samples(rows, rule):
     """Select three random examples from each dialogue length group."""
@@ -280,8 +248,10 @@ def run_validation(model, inputs, rows, rule, minimum, beams):
 
     return df, seconds
 
-def validation(beam_study=False):
+def validation(out, beam_study=False):
     """Test generation settings using evaluation metrics"""
+    check_files(original / f"best_{run}.pt" for run in "AB")
+    out.mkdir(parents=True, exist_ok=False)
     rows = data("validation")
     rule = pd.cut(
         rows.dialogue.str.split().str.len(),
@@ -346,15 +316,15 @@ def validation(beam_study=False):
         # save selected predictions for manual comparison
         columns = [f"{run}_{minimum}" for run in "AB" for minimum in [3, best, "adaptive"]]
         review[["dialogue", "summary", *columns]].to_csv(out / "review.csv")
-    
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("study", choices=["length", "beams", "bootstrap", "test"])
-    study = parser.parse_args().study
-
-    if study == "bootstrap":
-        bootstrap(pd.read_csv(original / "predictions.csv", dtype={"id": str}))
-    elif study == "test":
-        compare_checkpoints()
+    parser.add_argument("study", choices=["length", "beams", "ab", "test"])
+    parser.add_argument("--out", type=Path, default=default_run, help="Root of a separate run")
+    args = parser.parse_args()
+    if args.study == "ab":
+        replay_ab(args.out / "ab")
+    elif args.study == "test":
+        verify_c(args.out / "model_c")
     else:
-        validation(study == "beams")
+        validation(args.out / args.study, args.study == "beams")

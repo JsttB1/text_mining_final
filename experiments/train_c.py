@@ -1,9 +1,12 @@
+import argparse
 import random
+from pathlib import Path
 from time import perf_counter
 import pandas as pd
 import torch
 from transformers import get_linear_schedule_with_warmup
-from run import batch_size, data, device, evaluate, new_model, out, padded, tokenize, tokenizer
+from run import batch_size, device, evaluate, new_model, padded, tokenize, tokenizer
+from study import data, default_run, digest, metadata, model_dir, pinned, raw, save_json
 
 def batches(epoch):
     rng = random.Random(42 + epoch)
@@ -48,6 +51,14 @@ def loss_for(indices):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", type=Path, default=default_run, help="Root of a separate run")
+    parser.add_argument("--check-only", action="store_true")
+    args = parser.parse_args()
+    out = args.out / "model_c"
+    if not args.check_only and out.exists():
+        raise FileExistsError(f"Preserving {out}. Choose a new --out for another training run.")
+
     # Load training and validation data
     train = data("train")
     validation = data("validation")
@@ -56,11 +67,23 @@ if __name__ == "__main__":
     input_lengths = list(map(len, tokenize(train.dialogue, "A")))
     inputs = tokenize(train.dialogue, "C")
     val_inputs = tokenize(validation.dialogue, "C")
-    
+
     targets = tokenizer(list(train.summary), truncation=True, max_length=80)["input_ids"]
 
     # Initialize the model and optimizer
     model = new_model().to(device)
+    model.eval()
+    first, _ = evaluate(model, val_inputs[:16], validation.iloc[:16], 3)
+    second, _ = evaluate(model, val_inputs[:16], validation.iloc[:16], 3)
+    pd.testing.assert_frame_equal(first, second, check_exact=True)
+    model.train()
+    if not model.training:
+        raise RuntimeError("Training mode did not resume")
+    print("Preflight passed: two identical validation batches, training mode restored")
+    if args.check_only:
+        raise SystemExit(0)
+
+    out.mkdir(parents=True, exist_ok=False)
     optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)
 
     epochs = 12
@@ -74,6 +97,14 @@ if __name__ == "__main__":
         steps,
     )
 
+    info = metadata(torch.cuda.get_device_name() if device == "cuda" else device,
+                    ["run.py", "train_c.py"])
+    info.update(epochs=epochs, patience=patience, optimizer="AdamW", lr=3e-4,
+                warmup_steps=steps // 10, total_steps=steps, schedule="linear",
+                separator="speaker change", batch_seed="42 + epoch", cuda=torch.version.cuda,
+                inputs={str(p): h for p, h in pinned.items() if p.parent in (raw, model_dir)})
+    save_json(out / "run.json", info)
+
     best_score = -1
     best_epoch = 0
     history = []
@@ -83,6 +114,8 @@ if __name__ == "__main__":
     for epoch in range(1, epochs + 1):
         start = perf_counter()
         model.train()
+        if not model.training:
+            raise RuntimeError("Expected training mode at epoch start")
         losses = []
 
         # train on each batch
@@ -106,6 +139,7 @@ if __name__ == "__main__":
                 mean_loss = sum(losses) / len(losses)
                 print("C", epoch, len(losses), "batches", round(mean_loss, 4))
 
+        model.eval()
         frame, _ = evaluate(model, val_inputs, validation, 3)
         score = frame.rougeL.mean()
 
@@ -136,3 +170,9 @@ if __name__ == "__main__":
         # early stopping
         if epoch - best_epoch >= patience:
             break
+
+    files = ["training_C.csv", "best_C.pt", "validation_C.csv", "run.json"]
+    save_json(out / "selection.json", {
+        "epoch": best_epoch, "validation_rougeL": float(best_score),
+        "files": {name: digest(out / name) for name in files},
+    })

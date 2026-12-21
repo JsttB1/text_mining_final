@@ -1,44 +1,31 @@
-# SAMSum dialogue summarization
+# SAMSum study plan
 
-**Research question** — How often do readers rate a fine-tuned BERT-based abstractive summary as good as or better than the human-written SAMSum summary?
+**Research question** — Does marking every message boundary with [SEP] improve BERT2BERT dialogue summaries, and how often do independent readers rate each model at least as highly as the human reference?
 
-**Due 24 December 2026** · [Training and ROUGE evaluation](01_samsum_setup.ipynb) complete · Independent reader rankings pending
+Run `corrected_v1` uses the A/B checkpoints from `outputs/exp_sep_e6/`. The two-epoch pilot is historical. The later cached predictions also differ from the saved checkpoints. Keep the old scores and rankings attached to their original texts.
 
-Both runs used BERT Mini for two epochs with a batch size of 16. Epoch 2 gave the best validation ROUGE-L for both.
+## 1. Automatic evaluation
 
-## 1. Fine-tune two versions
+Use 14,731 training pairs, 818 validation pairs and 819 test pairs. The 773 unseen items exclude exact training or validation dialogue matches. Use BERT Mini, seed 42, AdamW at 0.0003, batch size 16, 10% warmup and linear decay. Select the first maximum validation ROUGE-L F1 over at most 12 epochs with patience 2. Use greedy decoding with 3–79 new tokens and a repeated-trigram block.
 
-Use BERT2BERT, with a BERT encoder to read the dialogue and a BERT decoder configured to generate the summary. Change only how the input marks speaker turns.
+| Model | Input | Best epoch | Validation ROUGE-L |
+|---|---|---:|---:|
+| A | Spaces | 11 | .31974 |
+| B | [SEP] between messages | 9 | .31694 |
+| C | [SEP] at speaker changes | 9 | .31268 |
 
-| Run | Preprocessing | Example input |
-| --- | --- | --- |
-| A · Baseline | Join turns with spaces | `Mia: Lunch? Sam: At noon.` |
-| B · Turn markers | Insert the tokenizer’s `[SEP]` token between turns | `Mia: Lunch? [SEP] Sam: At noon.` |
+C receives automatic evaluation only. LONGEST-3 extracts the three longest messages in their original order. Compare ROUGE-1/2/L and output length on both test subsets. Use paired 95% bootstrap intervals over dialogues (10,000 resamples, seed 42). Keep the length and beam sweeps on validation. See [verified results](experiments/RESULTS.md).
 
-Keep speaker names, message order and human targets unchanged. Check a few tokenized examples to confirm the markers survive. Summarize dialogue lengths, speaker counts and how often each format gets truncated.
+## 2. Fresh reader study
 
-Start both runs from the same initial weights with seed 42, the same training budget and identical decoding. Use the existing 14,731 training pairs. Select each checkpoint by ROUGE-L F1 on the 818 validation pairs, then freeze settings and generate both summaries for all 819 test dialogues.
+**Status** — Both readers completed all 30 dialogues. All 180 ranks and all displayed summaries passed verification. See the [human evaluation results](experiments/RESULTS.md#human-evaluation).
 
-## 2. Compare with human summaries
+Exclude the original 30 reader IDs and the 46 test dialogues seen in training or validation. Two IDs meet both exclusions. Preserve test order and draw 30 of the remaining 745 IDs with Python’s `random.Random(42).sample`. This population differs from the original sample. Limit preference claims to the fresh 30 examples.
 
-Randomly select 30 test dialogues with seed 42 before viewing outputs. For each dialogue, shuffle the three summaries (A, B and the human reference) and hide their sources. Both students independently rank them, allowing ties. Prioritize factual accuracy and correct speakers, then coverage of key points and readability.
+Shuffle A, B and the reference independently for each reader with seeds 43 and 44. Lowercase every displayed summary. Rank independently on factual accuracy and correct speakers, then coverage and readability. Allow ties and require identical displayed summaries to tie. Verify all IDs, dialogue texts, orders, summaries and ranks before analysis.
 
-For each student, report wins, ties and losses for A vs human, B vs human and A vs B. The main result for each model is **(wins + ties) / 30** against the human summary. A vs B still tells us which approach readers prefer if both lose to the human.
+## 3. Agreement
 
-## 3. Does ROUGE agree with readers?
+Report wins, ties and losses for A versus the reference, B versus the reference and A versus B for each reader. The primary measure is (wins + ties) / 30 against the reference. For A/B preferences, compare reader–reader and each reader with ROUGE-L using raw agreement and unweighted Cohen’s κ. Round F1 to 12 decimals for ties and report undefined κ when both series use one constant label. Inspect one disagreement privately if available.
 
-Mean test F1 against the human reference on all 819 dialogues
-
-| Run | ROUGE-1 | ROUGE-2 | ROUGE-L |
-| --- | ---: | ---: | ---: |
-| A · Baseline | 0.3226 | 0.1057 | 0.2695 |
-| B · Turn markers | 0.3279 | 0.1064 | 0.2726 |
-
-B scored slightly higher in this single run. Of the 819 dialogues, 42 also occur in training and 4 in validation. On the other 773, ROUGE-L was 0.2681 for A and 0.2721 for B. Two repeated dialogues are in the fixed reader sample. Only the blind rankings can answer the main question.
-
-For each of the 30 dialogues, record three A/B preferences, one from each reader and one from ROUGE-L F1. Use **A wins**, **B wins** or **tie**. Higher scores win and equal scores tie.
-
-- Calculate raw agreement and Cohen’s κ between the two readers before discussion, then between ROUGE-L and each reader.
-- Show one disagreement if available and use the dialogue to explain what the overlap score missed or rewarded.
-
-Limit claims about human preference to the 30 rated dialogues. Save the predictions, per-dialogue scores and independent rankings by dialogue ID.
+Follow the [reader workflow](README.md#coordinate-blind-evaluation). Publish aggregates only after both complete forms pass verification.

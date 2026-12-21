@@ -1,80 +1,41 @@
-# SAMSum experiments
+# Reproduce the SAMSum runs
 
-**Status** — [Lab results](RESULTS.md) · [Original notebook](../01_samsum_setup.ipynb)
+Use the [project setup](../README.md) and run the notebook through §1 to obtain the pinned data and BERT Mini initialization. Run the following from the project root. Every command accepts `--out` as a run root. The default is `experiments/results/corrected_v1`.
 
-## Reproduce the runs
+## Fixed A/B checkpoints
 
-Run from the project root using the Python environment in the main README. The lab runs use Python 3.12 and CUDA. The notebook's first section prepares the pinned CSVs in `data/raw/` and BERT Mini in `models/bert-mini/`. Reuse the A/B files in `outputs/exp_sep_e6/`. You can skip the notebook training cells.
+The report can import `experiments/results/test_A.csv` and `test_B.csv` if both exist. On a clean checkout, generate them into a new run instead. Skip the first command if the run already has an `ab/` directory.
 
 ```bash
-python experiments/run.py bootstrap
-python experiments/run.py length
-python experiments/train_c.py
-python experiments/run.py beams
-python experiments/run.py test
+RUN=experiments/results/corrected_v1
+python experiments/run.py ab --out "$RUN"
+python -m experiments.report --out "$RUN"
 ```
 
-The test command expects the best C checkpoint. It regenerates A and B alongside C to check the saved predictions. These commands write only to `experiments/results/` and reruns replace files for the corresponding study. Keep predictions and weights local.
+The first command evaluates A and B only. The inputs are `outputs/exp_sep_e6/best_A.pt` and `best_B.pt`. The report checks checkpoint and split hashes, the 819 string IDs, per-ID prediction fingerprints and reference scores. It joins by ID and recomputes LONGEST-3 from raw dialogue turns. The verified A/B files and manifest stay in `ab/`. See the [coordinator workflow](../README.md#coordinate-blind-evaluation) for the separate human study.
 
-The original notebook defaults to the older predictions. For a fresh blind evaluation after the test command, run this snippet in a fresh kernel from the project root, then run notebook sections 5–6. Use the same predictions for both readers. If ratings already exist, keep them with the exact summaries presented to the readers.
+## Model C
 
-```python
-import json, random
-from pathlib import Path
-import pandas as pd
-from sklearn.metrics import cohen_kappa_score
+Use a fresh `model_c/` destination and the same pinned inputs. The first command is an optional preflight. Training repeats it before any optimizer step.
 
-seed = 42
-out = Path("experiments/results/replay")
-out.mkdir(exist_ok=True)
-if not (out / "predictions.csv").exists():
-    results = pd.read_csv("outputs/exp_sep_e6/predictions.csv", dtype={"id": str}, keep_default_na=False).set_index("id")
-    for model in "ABC":
-        frame = pd.read_csv(out.parent / f"test_{model}.csv", dtype={"id": str}, keep_default_na=False).set_index("id")
-        for metric in ["rouge1", "rouge2", "rougeL"]:
-            results[f"{model}_{metric}"] = frame[metric]
-        results[model] = frame.prediction
-    results.to_csv(out / "predictions.csv")
-results = pd.read_csv(out / "predictions.csv", dtype={"id": str}, keep_default_na=False).set_index("id")
-sample_ids = random.Random(seed).sample(list(results.index), 30)
+```bash
+python experiments/train_c.py --check-only
+python -u experiments/train_c.py --out "$RUN"
+python -u experiments/run.py test --out "$RUN"
+python -m experiments.report --with-c --out "$RUN"
 ```
 
-## Study question
+The preflight compares two greedy passes over the first 16 validation items and restores training mode. Each epoch trains with dropout and evaluates all 818 validation examples with dropout disabled. The first highest validation ROUGE-L selects the checkpoint. The test command reloads only C, reproduces the selected validation frame and then evaluates all 819 test IDs. It leaves A/B untouched.
 
-The original test CSV averages 13.92 words for A and 13.77 for B, compared with 20.02 for the human references. Does encouraging longer summaries improve coverage without adding repetition or factual errors? See [the checkpoint comparison](RESULTS.md#reproducibility-finding) for the discrepancy between the original CSV and regenerated predictions.
+Keep `model_c/run.json`, `training_C.csv`, `best_C.pt`, `validation_C.csv`, `selection.json`, `test_C.csv` and `verified.json` together. If training finished but verification was interrupted, resume with the test command. If training itself stopped early due to an error, keep that directory and start a fresh run under a different `--out`. A conflicting artifact stops the run. Never replace a completed form or copy previous ranks to a new sample.
 
-## 1. Compare fixed minimum lengths
+The A/B and A/B/C reports are separate (`report_ab/`, `report_abc/`). Each contains `test_summary.csv` for full, unseen and subgroup metrics, `messages.csv`, paired `intervals.csv` and a source manifest. Paired resampling uses 10,000 draws and seed 42. The unseen split excludes exact raw dialogue matches to training or validation.
 
-Reuse Nikos’s `best_A.pt` and `best_B.pt` in `outputs/exp_sep_e6/`. A joins messages with spaces. B inserts `[SEP]` between messages. Run both on the same 818 validation dialogues.
+## Optional validation sweeps
 
-| Setting | Minimum new tokens | Maximum new tokens |
-|---|---:|---:|
-| Current | 3 | 79 |
-| Fixed alternatives | 10, 15, 20, 25 | 79 |
+```bash
+python experiments/run.py length --out "$RUN"
+python experiments/run.py beams --out "$RUN"
+```
 
-Keep greedy decoding, no sampling and the repeated-trigram block. A minimum delays the end token. Record actual output lengths in words and tokens.
-
-## 2. Adapt the minimum to dialogue length
-
-Apply one rule to both models. Count whitespace-separated words in the original dialogue, including speaker labels, before adding separators.
-
-| Dialogue words | ≤40 | 41–80 | 81–150 | 151+ |
-|---|---:|---:|---:|---:|
-| Minimum new tokens | 5 | 10 | 15 | 20 |
-
-Compare this rule with the current setting and the best fixed alternative. Select one fixed alternative for both models by averaging their validation ROUGE-L F1 scores. Break ties in favor of the smaller minimum.
-
-**Report** one row per model and setting with ROUGE-1/2/L F1, ROUGE-L precision and recall, mean length and the share of summaries containing a repeated word bigram. Inspect the same 12 validation dialogues, three per length group sampled with seed 42, for missing facts, wrong speakers and unsupported additions. Keep these checks separate from the 30 blind test rankings.
-
-## 3. Estimate uncertainty in the original A/B result
-
-Use the existing [predictions](../outputs/exp_sep_e6/predictions.csv). For each test ID, subtract A’s ROUGE-L F1 from B’s. Resample these paired differences with replacement 10,000 times using seed 42. Report the mean gap and the 2.5th and 97.5th percentiles of the bootstrap means. Repeat for the 773 dialogues absent from training and validation.
-
-This interval describes variation across dialogues for the saved checkpoints. It cannot measure variation across training seeds.
-
-## 4. Additional experiments
-
-- **Model C** — Insert `[SEP]` only when the speaker changes. In 48.3% of dialogues, a speaker sends consecutive messages. Train C with the original A/B settings and compare all three under the original decoding rules.
-- **Beam search** — Compare 1, 2, 4 and 8 beams on validation with the original length settings. Record ROUGE-L and generation time on the same hardware.
-
-Keep the length study exploratory. The original test results are already known. Use validation for all new setting choices and preserve the original checkpoints, predictions, reader sheets and answer key. Save new work separately under `experiments/`.
+These studies write to separate new `length/` and `beams/` directories. They reuse A and B on all 818 validation dialogues. Fixed minima are 3, 10, 15, 20 and 25 tokens. The adaptive rule uses 5, 10, 15 and 20 tokens for inputs with ≤40, 41–80, 81–150 and 151+ whitespace-separated words. Beam widths are 1, 2, 4 and 8. The held-out comparison retains greedy decoding with 3–79 new tokens and a repeated-trigram block.
