@@ -44,3 +44,13 @@ pytorch_model*.bin
 wandb/
 runs/
 *.log
+
+# Publish aggregate metrics and the figure. Keep individual examples and weights local.
+/experiments/results/*
+!/experiments/results/length.csv
+!/experiments/results/length.png
+!/experiments/results/beams.csv
+!/experiments/results/bootstrap.csv
+!/experiments/results/bootstrap_replay.csv
+!/experiments/results/test_summary.csv
+!/experiments/results/training_C.csv
