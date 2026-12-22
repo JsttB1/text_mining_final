@@ -18,6 +18,8 @@ The active run is `experiments/results/corrected_v1/`. The earlier predictions, 
 
 The [v2 consistency check](experiments/results/v2/README.md) uses revised ratings for the same sample. The decoded rankings match on all 30 dialogues. The notebook keeps the original `corrected_v1` analysis separate.
 
+The [v3 recalculation](experiments/results/v3/README.md) uses a further Reader 1 revision and the same Reader 2 form. It reports descriptive agreement separately from the original study.
+
 ## Coordinate blind evaluation
 
 The local `corrected_v1` study is complete. Both readers evaluated 30 dialogues. See the [aggregate results](experiments/RESULTS.md#human-evaluation). The private forms are required to reproduce the scores locally. A fresh checkout contains no corrected judgments.

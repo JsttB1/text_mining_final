@@ -55,11 +55,11 @@ runs/
 !/experiments/results/test_summary.csv
 !/experiments/results/training_C.csv
 
-# Only the summary and aggregate comparisons from the separate v2 check.
-!/experiments/results/v2/
-/experiments/results/v2/*
-!/experiments/results/v2/README.md
-!/experiments/results/v2/human/
-/experiments/results/v2/human/*
-!/experiments/results/v2/human/agreement.csv
-!/experiments/results/v2/human/outcomes.csv
+# Share only the summary and aggregate comparisons for v2 and v3.
+!/experiments/results/v[23]/
+/experiments/results/v[23]/*
+!/experiments/results/v[23]/README.md
+!/experiments/results/v[23]/human/
+/experiments/results/v[23]/human/*
+!/experiments/results/v[23]/human/agreement.csv
+!/experiments/results/v[23]/human/outcomes.csv
