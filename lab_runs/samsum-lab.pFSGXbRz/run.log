@@ -1,0 +1,198 @@
+Using CPython 3.12.3 interpreter at: /usr/bin/python3.12
+Creating virtual environment at: lab-env
+Activate with: source lab-env/bin/activate
+Using Python 3.12.3 environment at: lab-env
+Resolved 98 packages in 719ms
+Downloading nltk (1.6MiB)
+Downloading kiwisolver (1.4MiB)
+Downloading jedi (4.7MiB)
+Downloading hf-xet (4.2MiB)
+Downloading sympy (6.0MiB)
+Downloading debugpy (3.8MiB)
+Downloading pygments (1.2MiB)
+Downloading pandas (11.8MiB)
+Downloading fonttools (6.4MiB)
+Downloading pillow (6.8MiB)
+Downloading networkx (2.0MiB)
+Downloading numpy (15.0MiB)
+Downloading scipy (33.7MiB)
+Downloading tokenizers (3.1MiB)
+Downloading scikit-learn (8.5MiB)
+Downloading nvidia-nvjitlink-cu12 (37.4MiB)
+Downloading nvidia-cufile-cu12 (1.1MiB)
+Downloading nvidia-cuda-cupti-cu12 (9.8MiB)
+Downloading nvidia-nvshmem-cu12 (132.7MiB)
+Downloading matplotlib (8.3MiB)
+Downloading torch (873.2MiB)
+Downloading triton (179.5MiB)
+Downloading nvidia-curand-cu12 (60.7MiB)
+Downloading nvidia-cusparse-cu12 (274.9MiB)
+Downloading nvidia-nccl-cu12 (307.4MiB)
+Downloading nvidia-cufft-cu12 (184.2MiB)
+Downloading transformers (11.4MiB)
+Downloading nvidia-cuda-nvrtc-cu12 (84.0MiB)
+Downloading nvidia-cublas-cu12 (566.8MiB)
+Downloading nvidia-cudnn-cu12 (674.0MiB)
+Downloading nvidia-cusolver-cu12 (255.1MiB)
+Downloading nvidia-cusparselt-cu12 (273.9MiB)
+Downloading cuda-bindings (11.6MiB)
+   Building rouge-score==0.1.2
+ Downloaded pygments
+ Downloaded nvidia-cufile-cu12
+ Downloaded kiwisolver
+      Built rouge-score==0.1.2
+ Downloaded nltk
+ Downloaded networkx
+ Downloaded tokenizers
+ Downloaded debugpy
+ Downloaded hf-xet
+ Downloaded jedi
+ Downloaded sympy
+ Downloaded fonttools
+ Downloaded pillow
+ Downloaded scikit-learn
+ Downloaded matplotlib
+ Downloaded nvidia-cuda-cupti-cu12
+ Downloaded transformers
+ Downloaded cuda-bindings
+ Downloaded pandas
+ Downloaded numpy
+ Downloaded scipy
+ Downloaded nvidia-nvjitlink-cu12
+ Downloaded nvidia-curand-cu12
+ Downloaded nvidia-cuda-nvrtc-cu12
+ Downloaded nvidia-nvshmem-cu12
+ Downloaded triton
+ Downloaded nvidia-cufft-cu12
+ Downloaded nvidia-cusolver-cu12
+ Downloaded nvidia-cusparse-cu12
+ Downloaded nvidia-cusparselt-cu12
+ Downloaded nvidia-nccl-cu12
+ Downloaded nvidia-cublas-cu12
+ Downloaded nvidia-cudnn-cu12
+ Downloaded torch
+Prepared 97 packages in 36.36s
+Installed 98 packages in 104ms
+ + absl-py==2.5.1
+ + asttokens==3.0.2
+ + attrs==26.1.0
+ + certifi==2026.2.25
+ + charset-normalizer==3.5.3
+ + click==8.5.1
+ + cloudpickle==3.1.3
+ + comm==0.2.3
+ + contourpy==1.4.0
+ + cuda-bindings==12.9.4
+ + cuda-pathfinder==1.10.2
+ + cycler==0.12.1
+ + debugpy==1.8.23
+ + defusedxml==0.7.1
+ + executing==2.3.0
+ + fastjsonschema==2.22.3
+ + filelock==4.7.0
+ + fonttools==4.69.1
+ + fsspec==2026.9.0
+ + hf-xet==1.8.2
+ + huggingface-hub==0.36.2
+ + idna==3.22
+ + ipykernel==6.30.1
+ + ipython==9.19.1
+ + ipython-pygments-lexers==1.2.0
+ + jedi==0.20.2
+ + jinja2==3.1.6
+ + joblib==1.6.0
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + jupyter-client==8.10.0
+ + jupyter-core==5.9.1
+ + kiwisolver==1.5.1
+ + markupsafe==3.0.4
+ + matplotlib==3.10.8
+ + matplotlib-inline==0.2.2
+ + mpmath==1.3.0
+ + nbclient==0.10.2
+ + nbformat==5.10.4
+ + nest-asyncio==1.6.0
+ + networkx==3.7
+ + nltk==3.10.4
+ + numpy==2.5.5
+ + nvidia-cublas-cu12==12.8.4.1
+ + nvidia-cuda-cupti-cu12==12.8.90
+ + nvidia-cuda-nvrtc-cu12==12.8.93
+ + nvidia-cuda-runtime-cu12==12.8.90
+ + nvidia-cudnn-cu12==9.10.2.21
+ + nvidia-cufft-cu12==11.3.3.83
+ + nvidia-cufile-cu12==1.13.1.3
+ + nvidia-curand-cu12==10.3.9.90
+ + nvidia-cusolver-cu12==11.7.3.90
+ + nvidia-cusparse-cu12==12.5.8.93
+ + nvidia-cusparselt-cu12==0.7.1
+ + nvidia-nccl-cu12==2.27.5
+ + nvidia-nvjitlink-cu12==12.8.93
+ + nvidia-nvshmem-cu12==3.4.5
+ + nvidia-nvtx-cu12==12.8.90
+ + packaging==26.4
+ + pandas==2.3.3
+ + parso==0.8.8
+ + pexpect==4.9.0
+ + pillow==13.0.0
+ + platformdirs==4.16.0
+ + prompt-toolkit==3.0.53
+ + psutil==7.2.2
+ + ptyprocess==0.7.0
+ + pure-eval==0.2.4
+ + pygments==2.21.1
+ + pyparsing==3.3.4
+ + python-dateutil==4.0.0
+ + pytz==2026.6
+ + pyyaml==6.0.5
+ + pyzmq==27.3.0
+ + referencing==0.37.0
+ + regex==2026.12.23
+ + requests==2.34.2
+ + rouge-score==0.1.2
+ + rpds-py==2026.9.1
+ + safetensors==0.8.0
+ + scikit-learn==1.8.0
+ + scipy==1.18.1
+ + setuptools==84.2.1
+ + six==1.17.0
+ + stack-data==0.6.3
+ + sympy==1.14.0
+ + threadpoolctl==3.8.0
+ + tokenizers==0.22.2
+ + torch==2.10.0
+ + tornado==6.6.2
+ + tqdm==4.70.2
+ + traitlets==5.16.1
+ + transformers==4.57.6
+ + triton==3.6.0
+ + typing-extensions==4.16.0
+ + tzdata==2026.6
+ + urllib3==2.8.1
+ + wcwidth==0.9.6
+Python: /tmp/samsum-lab.pFSGXbRz/lab-env/bin/python
+00:29:33 3 import re
+00:29:33 4 def load_split(name):
+00:29:33 7 import gc
+00:29:39 9 def turns(row):
+00:29:39 10 # Compare inputs with different separators: A (spaces), B ([SEP] everywhere), C (speaker-change aware)
+00:29:47 11 targets = tokenizer(
+00:29:48 13 records = []
+00:29:48 14 import matplotlib.pyplot as plt
+00:29:50 16 counts = eda["speakers"].clip(upper=5).value_counts().sort_index()
+00:29:50 18 test = splits["test"]
+00:29:50 20 batch_size = 16
+00:29:50 21 @torch.inference_mode()
+00:29:50 23 def fit(run, training_dir):
+00:29:50 24 # Train models A, B, and C (creates checkpoints in default_run)
+00:50:44 26 # Verify trained checkpoints
+00:50:44 28 import subprocess
+00:51:02 29 print("Mean human reference words")
+00:51:02 31 # Build subgroup metrics table
+00:51:02 33 # Build message count grouping summary
+00:51:02 34 fig, (left, right) = plt.subplots(1, 2, figsize=(10, 3.8), layout="constrained")
+00:51:02 37 from pathlib import Path
+00:51:02 39 from pathlib import Path
+00:51:02 41 human_dir = Path("./results/human")
+Verified 23 code cells, 3 figures and both reader tables.

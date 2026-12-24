@@ -1,0 +1,7 @@
+reader,pair,wins,ties,losses,win_or_tie
+reader_1,A vs human,14,0,16,0.4666666666666667
+reader_1,B vs human,11,0,19,0.36666666666666664
+reader_1,A vs B,19,0,11,0.6333333333333333
+reader_2,A vs human,1,0,29,0.03333333333333333
+reader_2,B vs human,2,0,28,0.06666666666666667
+reader_2,A vs B,14,0,16,0.4666666666666667
